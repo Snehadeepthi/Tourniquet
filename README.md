@@ -4,13 +4,15 @@
 
 ### Cut the hijacked agent, not the whole system.
 
-Blast-radius containment for AI agents on **AWS Bedrock AgentCore**
+Blast-radius quarantine for AI agents on **AWS Bedrock AgentCore**
 
 ![AWS](https://img.shields.io/badge/AWS-Bedrock%20AgentCore-orange) ![Proven on AWS](https://img.shields.io/badge/proven%20on%20AWS-72%20checks-brightgreen) ![Tests](https://img.shields.io/badge/offline%20tests-61%20pass-brightgreen) ![Python](https://img.shields.io/badge/python-3.9%2B-blue) ![Human approved](https://img.shields.io/badge/cuts-human%20approved-blueviolet)
 
 [Architecture](ARCHITECTURE.md) · [Deployment](DEPLOYMENT.md) · [Runbook](docs/RUNBOOK.md) · [Threat model](docs/THREAT_MODEL.md) · [Proof results](results/RESULTS.md)
 
 </div>
+
+<p align="center"><img src="docs/architecture_animation.gif" alt="Tourniquet architecture animation: a hijacked agent is detected, a plan is approved, and only that agent is quarantined" width="900"></p>
 
 ---
 
@@ -22,11 +24,11 @@ A hijacked agent is already holding valid credentials, so by the time a person n
 
 Tourniquet is built on four ideas.
 
-**1. Contain, don't shut down.** A hijacked agent already holds valid credentials, so blocking its login does nothing. What limits the damage is shrinking what that one agent can *reach*: the secrets it can read, the tools it can call, the other agents it can invoke, the keys it can mint. Everything else keeps running. That is the tourniquet: stop the bleeding on one limb, keep the patient alive.
+**1. Quarantine, don't shut down.** A hijacked agent already holds valid credentials, so blocking its login does nothing. What limits the damage is shrinking what that one agent can *reach*: the secrets it can read, the tools it can call, the other agents it can invoke, the keys it can mint. Everything else keeps running. That is the tourniquet: stop the bleeding on one limb, keep the patient alive.
 
 **2. Know the reach before the attack.** A Collector maps, for every agent, the role it runs as, the tool Lambda, the secrets it reads, the agents it calls and the Runtime sessions it holds. It also marks what is *shared* with helper agents, because cutting a shared secret would hurt innocent agents too. When an alert fires, the cuts are already worked out.
 
-**3. One story per agent, then one decision.** Signals (a burst of secret reads, a threat finding, a new access key) each add evidence to a single Alert for that agent, so a flood of events becomes one plan, not a hundred. A Bedrock model proposes which of the eight cuts to apply and explains why. Code enforces a safety floor so the model can never cut too little, and a plain-rules fallback means a model failure never blocks containment.
+**3. One story per agent, then one decision.** Signals (a burst of secret reads, a threat finding, a new access key) each add evidence to a single Alert for that agent, so a flood of events becomes one plan, not a hundred. A Bedrock model proposes which of the eight cuts to apply and explains why. Code enforces a safety floor so the model can never cut too little, and a plain-rules fallback means a model failure never blocks the quarantine.
 
 **4. A human holds the switch, and everything is on the record.** Nothing is cut until a verified person approves with a signed IAM identity. The agent's owner and the Orchestrator itself are refused. The cuts then run in parallel, a signed lift reverses the reversible ones, and every step is appended to a tamper-evident audit chain.
 
@@ -152,9 +154,9 @@ Re-run on real AWS on 24 Nov 2026. `load_aws.py` (24 concurrent executions) pass
 
 Not built yet. Listed so the direction is clear.
 
-**Containment**
+**Quarantine**
 - **AgentCore Memory cut (cut 9):** find the memory an agent owns exclusively and cut it, leaving shared memory alone so helpers keep their context. Includes permissions for the memory actions, undo, and tests.
-- **A "quarantine and replay" path for orders:** queue orders while the supervisor is contained so none are lost, then replay after the lift.
+- **A "quarantine and replay" path for orders:** queue orders while the supervisor is quarantined so none are lost, then replay after the lift.
 
 **Detection**
 - **More alert types, each proven on AWS:** identity change (type 2) as its own proven type, tool or call shift (type 4) against a learned baseline, gateway policy denies (type 5), prompt injection from Bedrock Guardrails (type 6), and manual alerts raised by a person (type 7).
@@ -200,3 +202,9 @@ deploy/             template.yaml  deploy.py  cleanup.py    the stack
 tests/              61 offline tests            results/   every check and timing
 docs/               RUNBOOK.md  THREAT_MODEL.md
 ```
+
+## Security and licence
+
+Tourniquet is a **reference solution**, not production-ready software. To report a problem, see [SECURITY.md](SECURITY.md).
+
+Licensed under the [Apache License 2.0](LICENSE).
